@@ -1,24 +1,18 @@
-// ── Browser HTTPing for gethomepage ─────────────────────────────────────────
-// Displays live latency (ms), online/offline status, and auto-refreshes
-// for every service card with an href.
-// Place this file at: config/custom.js
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Browser HTTPing for gethomepage (手動指定版) ──────────────────────────
+const HTTPING_INTERVAL = 15000;
+const HTTPING_TIMEOUT  = 5000;
+const HTTPING_SAMPLES  = 3;
+const TRIGGER_KEYWORD  = '[ping]'; // 只有包含此關鍵字的服務才 Ping
 
-const HTTPING_INTERVAL = 15000;  // auto-refresh every 15 s
-const HTTPING_TIMEOUT  = 5000;   // abort if no response within 5 s
-const HTTPING_SAMPLES  = 3;      // rolling average over N samples
-
-// Per-service history: url → [ms, ms, …]
 const _history = {};
 
-// ── Core ping ───────────────────────────────────────────────────────────────
 async function httpPing(url) {
   const probe = `${url}${url.includes('?') ? '&' : '?'}_hp=${Date.now()}`;
   const t0 = performance.now();
   try {
     await fetch(probe, {
       method: 'HEAD',
-      mode: 'no-cors',     // works for cross-origin; we only need timing
+      mode: 'no-cors',
       cache: 'no-store',
       signal: AbortSignal.timeout(HTTPING_TIMEOUT),
     });
@@ -29,7 +23,6 @@ async function httpPing(url) {
   }
 }
 
-// ── Rolling average ──────────────────────────────────────────────────────────
 function recordSample(url, ms) {
   if (!_history[url]) _history[url] = [];
   _history[url].push(ms);
@@ -38,11 +31,9 @@ function recordSample(url, ms) {
 
 function avgMs(url) {
   const h = _history[url];
-  if (!h || h.length === 0) return null;
-  return Math.round(h.reduce((a, b) => a + b, 0) / h.length);
+  return (h && h.length > 0) ? Math.round(h.reduce((a, b) => a + b, 0) / h.length) : null;
 }
 
-// ── Quality tier ─────────────────────────────────────────────────────────────
 function tier(ms) {
   if (ms === null) return 'offline';
   if (ms < 80)    return 'good';
@@ -50,69 +41,64 @@ function tier(ms) {
   return 'slow';
 }
 
-// ── Badge injection ──────────────────────────────────────────────────────────
 function injectBadge(card, url) {
-  if (card.querySelector('.hp-ping')) return;  // already injected
+  if (card.querySelector('.hp-ping')) return;
 
   const badge = document.createElement('span');
   badge.className = 'hp-ping';
-  badge.setAttribute('aria-label', 'ping latency');
   badge.textContent = '…';
 
-  // Attempt to place it near the service title / info area
-  const target =
-    card.querySelector('[class*="information"]') ||
-    card.querySelector('[class*="title"]')       ||
-    card.querySelector('h2, h3')                 ||
-    card;
+  const target = card.querySelector('[class*="title"], h2, h3') || card;
   target.appendChild(badge);
 
   async function refresh() {
     badge.dataset.state = 'checking';
     const { online, ms } = await httpPing(url);
-
     if (online) {
       recordSample(url, ms);
       const avg = avgMs(url);
-      badge.textContent   = `${avg} ms`;
+      badge.textContent = `${avg} ms`;
       badge.dataset.state = tier(avg);
-      badge.title         = `Latest: ${ms} ms  •  Avg: ${avg} ms`;
     } else {
-      badge.textContent   = 'offline';
+      badge.textContent = 'offline';
       badge.dataset.state = 'offline';
-      badge.title         = 'No response';
     }
   }
 
   refresh();
-  const timer = setInterval(refresh, HTTPING_INTERVAL);
-  card._hpTimer = timer;    // store so we could cancel if needed
+  setInterval(refresh, HTTPING_INTERVAL);
 }
 
-// ── Scan for service cards ────────────────────────────────────────────────────
 function scanCards() {
-  // gethomepage wraps each service in an <li> or a container with class
-  // containing "service".  We target every anchor inside such containers.
-  const anchors = document.querySelectorAll(
-    '[class*="service"] a[href^="http"], li a[href^="http"]'
-  );
+  // 找出所有帶連結的卡片
+  const anchors = document.querySelectorAll('[class*="service"] a[href^="http"], li a[href^="http"]');
 
   anchors.forEach(a => {
-    const url  = a.getAttribute('href');
-    // Walk up to find a sensible card boundary
-    const card =
-      a.closest('[class*="service"]') ||
-      a.closest('li')                 ||
-      a.parentElement;
-    if (card) injectBadge(card, url);
+    const card = a.closest('[class*="service"]') || a.closest('li');
+    if (!card) return;
+
+    // 檢查卡片文字內容是否包含觸發關鍵字
+    if (card.innerText.includes(TRIGGER_KEYWORD)) {
+      const url = a.getAttribute('href');
+      
+      // 清除 UI 上的 [ping] 關鍵字以免影響美觀
+      // 這裡簡單處理：在 card 內搜尋包含該文字的節點並替換
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null, false);
+      let node;
+      while (node = walker.nextNode()) {
+        if (node.nodeValue.includes(TRIGGER_KEYWORD)) {
+          node.nodeValue = node.nodeValue.replace(TRIGGER_KEYWORD, '').trim();
+        }
+      }
+      
+      injectBadge(card, url);
+    }
   });
 }
 
-// ── Boot: wait for homepage to render its cards ──────────────────────────────
 const _observer = new MutationObserver(() => {
   if (document.querySelector('[class*="service"]')) {
     _observer.disconnect();
-    // Small delay lets homepage finish React hydration
     setTimeout(scanCards, 500);
   }
 });
