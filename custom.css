@@ -1,0 +1,73 @@
+/* ── Browser HTTPing badges for gethomepage ─────────────────────────────── */
+/* Place this file at: config/custom.css                                      */
+
+.hp-ping {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", monospace;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+  cursor: default;
+  transition: color 0.4s ease, background-color 0.4s ease;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* ── States ─────────────────────────────────────────────────────────────── */
+
+/* Checking / initial */
+.hp-ping[data-state="checking"] {
+  color: rgba(255, 255, 255, 0.3);
+  animation: hp-pulse 1.2s ease-in-out infinite;
+}
+
+/* Good  < 80 ms  — green */
+.hp-ping[data-state="good"] {
+  color: #4ade80;
+  background-color: rgba(74, 222, 128, 0.12);
+}
+
+/* Warn  80–249 ms — amber */
+.hp-ping[data-state="warn"] {
+  color: #fbbf24;
+  background-color: rgba(251, 191, 36, 0.12);
+}
+
+/* Slow  ≥ 250 ms  — orange */
+.hp-ping[data-state="slow"] {
+  color: #fb923c;
+  background-color: rgba(251, 146, 60, 0.12);
+}
+
+/* Offline / error — red */
+.hp-ping[data-state="offline"] {
+  color: #f87171;
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+/* ── Pulse animation (checking state) ──────────────────────────────────── */
+@keyframes hp-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 1;   }
+}
+
+/* ── Respect reduced-motion preference ─────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .hp-ping[data-state="checking"] {
+    animation: none;
+  }
+}
+
+
+/* ── Minecraft Group ─────────────────────────────── */
+#services > div:nth-child(3) {
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}

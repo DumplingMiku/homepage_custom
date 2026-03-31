@@ -1,0 +1,42 @@
+- Service:
+    - Google:
+        icon: google
+        href: https://google.com
+        description: "[ping]"
+
+    - Minecraft:
+        icon: minecraft
+        widget:
+          type: minecraft
+          url: tcp://localhost:25565
+          
+    - MCSManager:
+        icon: minecraft
+        href: https://example.com
+        description: 遊戲伺服器面板
+        widget:
+          type: customapi
+          url: https://example.com/api/overview?apikey=123456
+          refreshInterval: 10000
+          headers:
+            X-Requested-With: XMLHttpRequest
+            Content-Type: application/json; charset=utf-8
+          mappings:
+            - field: data.remote.0.available
+              label: 節點狀態
+              format: text
+            - field: data.remote.0.instance.running
+              label: 運行中實例
+              format: number
+            - field: data.remote.0.system.cpuUsage
+              label: 節點 CPU
+              format: percent
+              scale: 100
+            - field: data.remote.0.system.memUsage
+              label: 節點 RAM
+              format: percent
+              scale: 100
+
+
+
+
