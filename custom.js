@@ -7,20 +7,38 @@ const TRIGGER_KEYWORD  = '[ping]'; // 只有包含此關鍵字的服務才 Ping
 const _history = {};
 
 async function httpPing(url) {
-  const probe = `${url}${url.includes('?') ? '&' : '?'}_hp=${Date.now()}`;
-  const t0 = performance.now();
-  try {
-    await fetch(probe, {
-      method: 'HEAD',
-      mode: 'no-cors',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(HTTPING_TIMEOUT),
-    });
-    const ms = Math.round(performance.now() - t0);
-    return { online: true, ms };
-  } catch {
-    return { online: false, ms: null };
-  }
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const img = new Image();
+    
+    // 設定超時
+    const timer = setTimeout(() => {
+      img.src = "";
+      resolve({ online: false, ms: null });
+    }, HTTPING_TIMEOUT);
+
+    img.onload = () => {
+      clearTimeout(timer);
+      const ms = Math.round(performance.now() - t0);
+      resolve({ online: true, ms });
+    };
+
+    img.onerror = () => {
+      clearTimeout(timer);
+      // 💡 關鍵：在自簽名證書下，雖然會報 SSL 錯誤，
+      // 但只要伺服器有「回應」這個請求（即便報錯），通常會比掛掉快。
+      // 如果 onerror 觸發得很快，通常代表伺服器是在線的。
+      const ms = Math.round(performance.now() - t0);
+      if (ms < HTTPING_TIMEOUT) {
+        resolve({ online: true, ms });
+      } else {
+        resolve({ online: false, ms: null });
+      }
+    };
+
+    // 加上隨機參數防止快取
+    img.src = `${url}${url.includes('?') ? '&' : '?'}_hp=${Date.now()}`;
+  });
 }
 
 function recordSample(url, ms) {
