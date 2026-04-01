@@ -71,3 +71,9 @@
   overflow-y: auto;
   overflow-x: hidden;
 }
+
+/* 你可以強制 iframe 宣告自己的顏色模式。 */
+iframe {
+    /* 告訴瀏覽器這個 iframe 支援深色與淺色切換 */
+    color-scheme: light dark;
+}
